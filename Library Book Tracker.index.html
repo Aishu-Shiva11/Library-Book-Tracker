@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelfmark: Library Book Tracker</title>
+<style>
+  :root {
+    --bg: #131a33;
+    --card: #1c2542;
+    --line: #2b3659;
+    --text: #eef1fb;
+    --muted: #98a2c3;
+    --green: #5ccf9a;
+    --purple: #b39dfa;
+    --coral: #f2806f;
+    --paper: #d9c27c;
+    --paper-ink: #2a2412;
+    --btn: #47288c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 24px 20px 64px; }
+  .brand { font-size: 1.4rem; font-weight: 700; margin: 0 0 40px; }
+  h1 { font-size: 2.6rem; line-height: 1.05; margin: 0 0 16px; letter-spacing: -0.02em; }
+  .lede { color: var(--muted); font-size: 1.05rem; margin: 0 0 28px; max-width: 56ch; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 40px; }
+  .chip { background: var(--card); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 9px 16px; font: inherit; cursor: pointer; }
+  .chip b { font-size: 1.4rem; margin-right: 6px; }
+  .chip[aria-pressed="true"] { border-color: var(--purple); box-shadow: 0 3px 0 var(--purple); }
+  h2 { font-size: 1.5rem; margin: 0 0 16px; }
+  input { width: 100%; background: var(--card); color: var(--text);
+    border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; font: inherit; }
+  input::placeholder { color: #6d7899; }
+  :is(input, button, summary):focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+  .list { display: grid; gap: 10px; margin-top: 16px; }
+  .book { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%;
+    text-align: left; font: inherit; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-left: 8px solid var(--c); border-radius: 6px;
+    padding: 14px 18px; cursor: pointer; }
+  .book[aria-current="true"] { border-color: var(--purple); border-left-color: var(--c); border-width: 2px 2px 2px 8px; }
+  .book strong { display: block; font-size: 1.1rem; }
+  .book small { color: var(--muted); font-size: .95rem; }
+  .st { font-weight: 600; color: var(--c); white-space: nowrap; }
+  .shelf { --c: var(--green); } .issued { --c: var(--purple); }
+  .overdue, .missing { --c: var(--coral); }
+  .empty, .hint { color: var(--muted); padding: 20px 0; }
+  details { margin: 28px 0; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+  summary { padding: 16px 18px; font-weight: 600; font-size: 1.1rem; cursor: pointer; }
+  .form { display: grid; gap: 10px; padding: 0 18px 18px; }
+  .go { background: var(--green); color: #0c2a1d; border: 0; border-radius: 6px;
+    padding: 13px; font: inherit; font-weight: 600; cursor: pointer; }
+  .msg { min-height: 1.3em; font-size: .9rem; color: var(--muted); }
+  .detail { background: var(--paper); color: var(--paper-ink); border-radius: 14px; padding: 24px 22px;
+    font-family: "Courier New", Courier, monospace; }
+  .detail h3 { margin: 0 0 12px; font-size: 1.5rem; letter-spacing: .04em;
+    padding-bottom: 12px; border-bottom: 4px double var(--paper-ink); }
+  .detail p { margin: 4px 0; }
+  .detail table { width: 100%; border-collapse: collapse; margin: 16px 0 20px; font-size: .95rem; }
+  .detail th { text-align: left; padding: 8px 0; border-bottom: 1px solid #8d7d49; }
+  .detail td { padding: 10px 0; border-bottom: 1px solid #8d7d49; vertical-align: top; }
+  .detail td:first-child { color: #3b2380; font-weight: 700; padding-right: 12px; white-space: nowrap; }
+  .detail input { background: #f5ecc8; color: var(--paper-ink); border-color: #8d7d49; }
+  .detail button { display: block; width: 100%; padding: 13px; margin-top: 10px; font: inherit;
+    font-family: system-ui, sans-serif; font-weight: 600; border-radius: 6px; cursor: pointer; }
+  .primary { background: var(--btn); color: #fff; border: 2px solid #7a5fd0; }
+  .secondary { background: #fffdf5; color: var(--paper-ink); border: 1px solid #6b6040; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="brand">📚 Shelfmark</p>
+  <h1>Know where every book is.</h1>
+  <p class="lede">Search the shelves, issue and receive books, and trace who had each copy and when. Sample records are included so you can try it.</p>
+
+  <div class="chips" id="chips"></div>
+
+  <h2>Catalog</h2>
+  <input id="q" type="search" placeholder="Search title, author, ID or borrower" aria-label="Search the catalog">
+  <div class="list" id="list"></div>
+
+  <details id="add">
+    <summary>Add a book</summary>
+    <div class="form">
+      <input id="nt" placeholder="Title" aria-label="Title">
+      <input id="na" placeholder="Author" aria-label="Author">
+      <input id="ns" placeholder="Shelf, for example B-04" aria-label="Shelf">
+      <button class="go" id="addBtn">Add to catalog</button>
+      <div class="msg" id="msg" role="status" aria-live="polite"></div>
+    </div>
+  </details>
+
+  <div id="detail"></div>
+</div>
+
+<script>
+  const DAY = 86400000;
+  const iso = d => new Date(d).toISOString().slice(0, 10);
+  const today = iso(Date.now());
+  const plus = n => iso(Date.now() + n * DAY);
+
+  const books = [
+    { id: 'LB-1001', title: 'Things Fall Apart', author: 'Chinua Achebe', shelf: 'A-02', out: false, missing: false, borrower: '', due: '', log: [] },
+    { id: 'LB-1002', title: 'Pride and Prejudice', author: 'Jane Austen', shelf: 'A-05', out: true, missing: false, borrower: 'Arjun P.', due: plus(10), log: [[plus(-4), 'Issued to Arjun P.']] },
+    { id: 'LB-1003', title: 'A Brief History of Time', author: 'Stephen Hawking', shelf: 'C-01', out: true, missing: false, borrower: 'Mei L.', due: '2026-11-30', log: [['2026-11-16', 'Issued to Mei L.']] },
+    { id: 'LB-1004', title: 'Clean Code', author: 'Robert C. Martin', shelf: 'D-03', out: false, missing: false, borrower: '', due: '', log: [] },
+    { id: 'LB-1005', title: 'The Odyssey', author: 'Homer', shelf: 'B-07', out: false, missing: true, borrower: '', due: '', log: [['2026-10-02', 'Marked missing']] },
+    { id: 'LB-1006', title: 'Sapiens', author: 'Yuval Noah Harari', shelf: 'C-04', out: true, missing: false, borrower: 'Ravi K.', due: '2026-12-01', log: [['2026-11-17', 'Issued to Ravi K.']] },
+    { id: 'LB-1007', title: 'Java book', author: 'Swathi', shelf: 'S-12', out: false, missing: false, borrower: '', due: '', log: [] }
+  ];
+
+  const status = b => b.missing ? 'missing' : !b.out ? 'shelf' : b.due < today ? 'overdue' : 'issued';
+  const label = { shelf: 'On shelf', issued: 'Issued', overdue: 'Overdue', missing: 'Missing' };
+
+  let filter = 'all', selected = null, next = 1008;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function renderChips() {
+    const keys = ['all', 'shelf', 'issued', 'overdue', 'missing'];
+    $('chips').innerHTML = keys.map(k => {
+      const n = k === 'all' ? books.length : books.filter(b => status(b) === k).length;
+      return `<button class="chip" data-f="${k}" aria-pressed="${filter === k}"><b>${n}</b>${k === 'all' ? 'All' : label[k]}</button>`;
+    }).join('');
+  }
+
+  function renderList() {
+    const q = $('q').value.trim().toLowerCase();
+    const items = books.filter(b => (filter === 'all' || status(b) === filter) &&
+      [b.title, b.author, b.id, b.borrower].join(' ').toLowerCase().includes(q));
+    $('list').innerHTML = items.length ? items.map(b => {
+      const s = status(b);
+      return `<button class="book ${s}" data-id="${b.id}" aria-current="${selected === b.id}">
+        <span><strong>${esc(b.title)}</strong><small>${esc(b.author)}, shelf ${esc(b.shelf)}</small></span>
+        <span class="st">${label[s]}</span></button>`;
+    }).join('') : '<p class="empty">No books match. Try a different search or filter.</p>';
+  }
+
+  function renderDetail() {
+    const b = books.find(x => x.id === selected);
+    if (!b) { $('detail').innerHTML = '<p class="hint">Select a book to see its history and actions.</p>'; return; }
+    const s = status(b);
+    let info = `<p>${b.id}, shelf ${esc(b.shelf)}</p>`;
+    if (s === 'issued' || s === 'overdue') info += `<p><b>${label[s]}:</b> ${esc(b.borrower)}, due ${b.due}</p>`;
+    else info += `<p><b>${label[s]}</b></p>`;
+    const rows = b.log.length ? [...b.log].reverse().map(r => `<tr><td>${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('')
+      : '<tr><td colspan="2">No history yet.</td></tr>';
+    let actions = '';
+    if (s === 'shelf') actions = `<input id="who" placeholder="Borrower name" aria-label="Borrower name">
+      <button class="primary" id="issue">Issue book (14 days)</button>
+      <button class="secondary" id="miss">Mark missing</button>`;
+    else if (s === 'missing') actions = '<button class="primary" id="found">Mark found</button>';
+    else actions = '<button class="primary" id="ret">Return book</button><button class="secondary" id="miss">Mark missing</button>';
+    $('detail').innerHTML = `<div class="detail"><h3>${esc(b.title)}</h3>${info}
+      <table><thead><tr><th>Date</th><th>Trace history</th></tr></thead><tbody>${rows}</tbody></table>${actions}</div>`;
+
+    const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+    on('issue', () => {
+      const who = $('who').value.trim();
+      if (!who) { $('who').focus(); return; }
+      Object.assign(b, { out: true, borrower: who, due: plus(14) });
+      b.log.push([today, 'Issued to ' + who]); refresh();
+    });
+    on('ret', () => { b.log.push([today, 'Returned by ' + b.borrower]); Object.assign(b, { out: false, borrower: '', due: '' }); refresh(); });
+    on('miss', () => { b.log.push([today, 'Marked missing']); Object.assign(b, { missing: true, out: false, borrower: '', due: '' }); refresh(); });
+    on('found', () => { b.missing = false; b.log.push([today, 'Found, back on shelf']); refresh(); });
+  }
+
+  function refresh() { renderChips(); renderList(); renderDetail(); }
+
+  $('chips').onclick = e => { const c = e.target.closest('.chip'); if (c) { filter = c.dataset.f; refresh(); } };
+  $('list').onclick = e => {
+    const c = e.target.closest('.book'); if (!c) return;
+    selected = c.dataset.id; refresh(); $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  $('q').oninput = renderList;
+  $('addBtn').onclick = () => {
+    const t = $('nt').value.trim(), a = $('na').value.trim(), s = $('ns').value.trim();
+    if (!t || !a || !s) { $('msg').textContent = 'Enter a title, author and shelf.'; return; }
+    const id = 'LB-' + next++;
+    books.push({ id, title: t, author: a, shelf: s, out: false, missing: false, borrower: '', due: '', log: [[today, 'Added to catalog']] });
+    ['nt', 'na', 'ns'].forEach(i => $(i).value = '');
+    $('msg').textContent = 'Added as ' + id + '.';
+    selected = id; refresh();
+  };
+  refresh();
+</script>
+</body>
+</html>
